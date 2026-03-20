@@ -26,9 +26,14 @@ def upcoming(user=Depends(get_current_user), service: AppointmentService = Depen
 
 
 @router.get("/open-slots")
-def open_slots(_user=Depends(get_current_user), service: AppointmentService = Depends(get_appointment_service)):
-    """Return open appointment slots."""
-    return {"data": service.open_slots()}
+def open_slots(
+    therapist_id: int,
+    date: str,
+    _user=Depends(get_current_user), 
+    service: AppointmentService = Depends(get_appointment_service)
+):
+    """Return open appointment slots for a specific therapist on a given date."""
+    return {"data": service.open_slots(therapist_id, date)}
 
 
 @router.get("/prep-checklist")
@@ -42,8 +47,11 @@ def book(payload: AppointmentBookRequest, user=Depends(get_current_user), servic
     """Book a new appointment."""
     appointment = service.book(
         user.id,
+        payload.therapist_id,
         payload.counselor_name,
         payload.preferred_slot,
+        payload.start_time,
+        payload.end_time,
         payload.mode,
         payload.location,
         payload.notes,

@@ -10,6 +10,7 @@ from app.database import models  # noqa: F401
 from app.database.db import create_db_and_tables
 from app.repositories.event_repository import EventRepository
 from app.repositories.resource_repository import ResourceRepository
+from app.routers.admin_router import router as admin_router
 from app.routers.appointment_router import router as appointment_router
 from app.routers.assessment_router import router as assessment_router
 from app.routers.auth_router import router as auth_router
@@ -22,6 +23,7 @@ from app.routers.insights_router import router as insights_router
 from app.routers.mood_router import router as mood_router
 from app.routers.profile_router import router as profile_router
 from app.routers.resource_router import router as resource_router
+from app.routers.therapist_router import router as therapist_router
 from app.routers.voice_router import router as voice_router
 
 configure_logging()
@@ -109,3 +111,5 @@ app.include_router(community_router, prefix=settings.api_prefix)
 app.include_router(dashboard_router, prefix=settings.api_prefix)
 app.include_router(insights_router, prefix=settings.api_prefix)
 app.include_router(voice_router, prefix=settings.api_prefix)
+app.include_router(admin_router, prefix=settings.api_prefix)
+app.include_router(therapist_router, prefix=settings.api_prefix)

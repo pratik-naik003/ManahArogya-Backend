@@ -19,6 +19,7 @@ class UserResponse(BaseModel):
     external_uid: str
     email: str | None
     name: str | None
+    role: str = "user"
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

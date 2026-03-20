@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from app.schemas.community_schema import (
     CommunityCommentCreateRequest,
@@ -6,6 +6,7 @@ from app.schemas.community_schema import (
     CommunityVoteRequest,
 )
 from app.services.auth_service import get_current_user
+from app.services.ai_moderation_service import check_harmful_post
 from app.services.community_service import CommunityService, get_community_service
 
 router = APIRouter(prefix="/community", tags=["community"])
@@ -50,7 +51,7 @@ def mentors(_user=Depends(get_current_user), service: CommunityService = Depends
 
 
 @router.post("/posts")
-def create_post(payload: CommunityPostCreateRequest, user=Depends(get_current_user), service: CommunityService = Depends(get_community_service)):
+def create_post(payload: CommunityPostCreateRequest, background_tasks: BackgroundTasks, user=Depends(get_current_user), service: CommunityService = Depends(get_community_service)):
     """Create a new community post."""
     if not payload.content.strip():
         raise HTTPException(status_code=422, detail="Content cannot be empty.")
@@ -64,6 +65,9 @@ def create_post(payload: CommunityPostCreateRequest, user=Depends(get_current_us
         payload.role,
         payload.content.strip(),
     )
+    
+    background_tasks.add_task(check_harmful_post, post.id)
+    
     return {"data": post}
 
 

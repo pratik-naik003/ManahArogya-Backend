@@ -82,4 +82,14 @@ def get_current_user(
     external_uid = x_user_id or x_user_email
     if not external_uid:
         raise HTTPException(status_code=401, detail="Missing user identity headers.")
-    return service.user_repository.get_or_create(external_uid, x_user_email, x_user_name)
+    user = service.user_repository.get_or_create(external_uid, x_user_email, x_user_name)
+    if user.is_banned:
+        raise HTTPException(status_code=403, detail="Your account has been banned.")
+    return user
+
+
+def get_admin_user(user=Depends(get_current_user)):
+    """Ensure the user is an admin."""
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin privileges required.")
+    return user

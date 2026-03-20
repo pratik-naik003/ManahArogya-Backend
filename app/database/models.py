@@ -12,6 +12,9 @@ class User(SQLModel, table=True):
     external_uid: str = Field(index=True, unique=True)
     email: str | None = None
     name: str | None = None
+    role: str = "user"
+    organization: str | None = None
+    is_banned: bool = False
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
@@ -93,20 +96,27 @@ class Resource(SQLModel, table=True):
     url: str
     resource_type: str
     category: str
+    content_format: str = "text"
+    media_url: str | None = None
     recommended: bool = False
 
 
 class Appointment(SQLModel, table=True):
-    """User appointment with counselor."""
+    """User appointment with counselor/therapist."""
 
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(index=True)
-    counselor_name: str
-    preferred_slot: str
+    therapist_id: int | None = Field(default=None, index=True)
+    counselor_name: str | None = None
+    preferred_slot: str | None = None
+    start_time: str | None = None
+    end_time: str | None = None
     mode: str
     location: str | None = None
     notes: str | None = None
-    status: str = "booked"
+    therapist_notes: str | None = None
+    status: str = "pending"
+    google_event_id: str | None = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
@@ -120,6 +130,8 @@ class Event(SQLModel, table=True):
     date: str
     time: str
     mode: str
+    location: str | None = None
+    registration_link: str | None = None
     host: str
     capacity: int = 50
     attendees: int = 0
@@ -190,6 +202,8 @@ class CommunityPostReddit(SQLModel, table=True):
     content: str
     upvotes: int = 0
     downvotes: int = 0
+    is_approved: bool = True
+    is_flagged: bool = False
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -203,6 +217,8 @@ class CommunityCommentReddit(SQLModel, table=True):
     parent_id: int | None = Field(default=None, index=True)
     author: str | None = None
     content: str
+    is_approved: bool = True
+    is_flagged: bool = False
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
@@ -216,3 +232,44 @@ class CommunityPostVote(SQLModel, table=True):
     post_id: int = Field(index=True)
     value: int = 0
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class Therapist(SQLModel, table=True):
+    """Mental health professional representation."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, index=True)
+    name: str
+    specialty: str
+    is_verified: bool = False
+    availability_json: str = "{}"
+    session_duration: int = 60
+    region: str | None = None
+    institution: str | None = None
+    google_calendar_token_json: str | None = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class Alert(SQLModel, table=True):
+    """Safety and moderation alerts for admins."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(index=True, default=None)
+    type: str  # e.g., 'suicidal_language'
+    details: str
+    is_resolved: bool = False
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class TherapistMessage(SQLModel, table=True):
+    """Messages between therapist and patient."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    therapist_id: int = Field(index=True)
+    user_id: int = Field(index=True)
+    sender: str  # 'therapist' or 'patient'
+    content: str
+    message_type: str = "text" # 'text' or 'resource'
+    resource_id: str | None = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+

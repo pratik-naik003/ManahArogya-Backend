@@ -1,10 +1,11 @@
 import json
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.schemas.chat_schema import ConversationCreateRequest, MessageCreateRequest
+from app.services.ai_moderation_service import check_suicidal_language
 from app.services.auth_service import get_current_user
 from app.services.chat_service import ChatService, get_chat_service
 
@@ -30,10 +31,13 @@ def list_messages(conversation_id: int, user=Depends(get_current_user), service:
 
 
 @router.post("/conversations/{conversation_id}/messages")
-async def send_message(conversation_id: int, payload: MessageCreateRequest, user=Depends(get_current_user), service: ChatService = Depends(get_chat_service)):
+async def send_message(conversation_id: int, payload: MessageCreateRequest, background_tasks: BackgroundTasks, user=Depends(get_current_user), service: ChatService = Depends(get_chat_service)):
     """Send user message and get assistant reply."""
     if not payload.text.strip():
         raise HTTPException(status_code=422, detail="Message text is required.")
+    
+    background_tasks.add_task(check_suicidal_language, user.id, payload.text.strip())
+    
     return {"data": await service.send_message(user.id, conversation_id, payload.text.strip())}
 
 
@@ -41,6 +45,7 @@ async def send_message(conversation_id: int, payload: MessageCreateRequest, user
 async def stream_message(
     conversation_id: int,
     payload: MessageCreateRequest,
+    background_tasks: BackgroundTasks,
     user=Depends(get_current_user),
     service: ChatService = Depends(get_chat_service),
 ):
@@ -48,6 +53,8 @@ async def stream_message(
     text = payload.text.strip() if payload and payload.text else ""
     if not text:
         raise HTTPException(status_code=422, detail="Message text is required.")
+        
+    background_tasks.add_task(check_suicidal_language, user.id, text)
 
     async def event_gen():
         started_at = datetime.now(timezone.utc).isoformat()
