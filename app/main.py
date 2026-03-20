@@ -1,4 +1,6 @@
-from fastapi import FastAPI, Request
+from datetime import datetime, timezone
+
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -78,6 +80,20 @@ def root() -> dict[str, str]:
 def health() -> dict[str, str]:
     """Return health check status."""
     return {"status": "healthy"}
+
+
+@app.post("/internal/cron/heartbeat")
+def cron_heartbeat(x_cron_key: str | None = Header(default=None)) -> dict[str, str]:
+    """Heartbeat endpoint for external schedulers."""
+    if not settings.cron_secret:
+        raise HTTPException(status_code=503, detail="CRON_SECRET is not configured.")
+
+    if x_cron_key != settings.cron_secret:
+        raise HTTPException(status_code=401, detail="Invalid cron key.")
+
+    now = datetime.now(timezone.utc).isoformat()
+    logger.info("Cron heartbeat received at {} for service {}", now, settings.app_name)
+    return {"status": "ok", "service": settings.app_name, "timestamp_utc": now}
 
 
 app.include_router(auth_router, prefix=settings.api_prefix)

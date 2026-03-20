@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     livekit_api_secret: str = ""
     livekit_token_ttl_minutes: int = 60
     sarvam_api_key: str = ""
+    cron_secret: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
 
