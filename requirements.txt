@@ -17,3 +17,6 @@ livekit-plugins-sarvam==1.4.4
 livekit-plugins-silero
 google-api-python-client
 google-auth
+numpy
+opencv-python-headless
+deepface

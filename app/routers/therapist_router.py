@@ -4,6 +4,7 @@ from datetime import datetime
 
 from app.database.db import get_session
 from app.database.models import Appointment, Therapist, User
+from app.services.assessment_service import AssessmentService
 from app.services.auth_service import get_current_user
 from pydantic import BaseModel
 
@@ -149,6 +150,8 @@ def patient_details(user_id: int, therapist: Therapist = Depends(get_current_the
         
     appts = session.exec(select(Appointment).where(Appointment.therapist_id == therapist.id, Appointment.user_id == user_id)).all()
     
+    assessment_service = AssessmentService(session)
+
     return {
         "data": {
             "profile": {
@@ -157,30 +160,36 @@ def patient_details(user_id: int, therapist: Therapist = Depends(get_current_the
                 "email": user.email,
                 "joined": user.created_at
             },
-            "appointments": appts
+            "appointments": appts,
+            "assessment_history": assessment_service.list_history(user_id, limit=6),
         }
     }
 
 
 @router.get("/patients/{user_id}/insights")
 def patient_ai_insights(user_id: int, therapist: Therapist = Depends(get_current_therapist), session: Session = Depends(get_session)):
-    """Generate impressive AI insights based on the user's data tracking."""
-    import random
-    
-    insights = [
-        "Patient shows a 15% improvement in sleep consistency over the last 2 weeks.",
-        "Slight increase in anxiety markers detected during late evening app interactions.",
-        "Habit completion rate is high (85%), indicating strong engagement with prescribed routines.",
-        "Text analysis from recent mood notes suggests a recurring theme of workplace stress."
-    ]
-    random.shuffle(insights)
-    
+    """Return structured therapist-facing insight data based on the latest assessment session."""
+    assessment_service = AssessmentService(session)
+    latest_session = assessment_service.latest_session(user_id)
+
+    if not latest_session:
+        return {
+            "data": {
+                "summary": "No completed assessment session is available for this patient yet.",
+                "bullet_points": ["Ask the patient to complete an assessment to unlock structured analysis."],
+                "risk_level": "Unknown",
+                "suggested_topics": ["baseline screening"],
+            }
+        }
+
+    feedback = latest_session.get("feedback", {})
     return {
         "data": {
-            "summary": "The patient is demonstrating steady progress. While weekend mood scores have stabilized, weekday evenings show minor spikes in stress markers. Recommended to focus on breathing techniques post-work.",
-            "bullet_points": insights[:3],
-            "risk_level": "Low-Moderate",
-            "suggested_topics": ["Workplace boundaries", "Evening wind-down routine", "Mindfulness triggers"]
+            "summary": feedback.get("overall_summary") or "No AI summary available.",
+            "bullet_points": feedback.get("key_findings") or ["No key findings available."],
+            "risk_level": feedback.get("risk_level") or latest_session.get("risk_level") or "low",
+            "suggested_topics": feedback.get("suggested_topics") or feedback.get("follow_up_questions") or ["symptom review"],
+            "clinician_flags": feedback.get("clinician_flags") or [],
         }
     }
 

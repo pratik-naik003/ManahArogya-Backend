@@ -1,29 +1,32 @@
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import Session
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
+from sqlmodel import Session
 
 from app.database.db import get_session
 from app.repositories.assessment_answer_repository import AssessmentAnswerRepository
 from app.repositories.assessment_repository import AssessmentRepository
 from app.repositories.mood_repository import MoodRepository
 from app.repositories.user_profile_repository import UserProfileRepository
+from app.services.assessment_service import AssessmentService
 from app.services.auth_service import get_current_user
 
 router = APIRouter(prefix="/profile", tags=["profile"])
+
 
 class ProfileUpdateRequest(BaseModel):
     name: str | None = None
     organization: str | None = None
 
+
 @router.get("/me")
 def my_profile(user=Depends(get_current_user), session: Session = Depends(get_session)):
-    """Return full user profile for personalization and audit surfaces."""
     profile_repository = UserProfileRepository(session)
     assessment_repository = AssessmentRepository(session)
     answer_repository = AssessmentAnswerRepository(session)
     mood_repository = MoodRepository(session)
+    assessment_service = AssessmentService(session)
 
     profile = profile_repository.get_by_user_id(user.id)
     assessments = assessment_repository.list_by_user(user.id)
@@ -49,6 +52,8 @@ def my_profile(user=Depends(get_current_user), session: Session = Depends(get_se
                 "current_problems": current_problems,
                 "updated_at": profile.updated_at.isoformat() if profile else None,
             },
+            "latest_assessment_session": assessment_service.latest_session(user.id),
+            "assessment_history": assessment_service.list_history(user.id, limit=5),
             "latest_assessments": [
                 {
                     "test_id": item.test_id,
@@ -78,20 +83,20 @@ def my_profile(user=Depends(get_current_user), session: Session = Depends(get_se
         }
     }
 
+
 @router.patch("/me")
 def update_profile(
     payload: ProfileUpdateRequest,
     user=Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    """Update user profile information like name and organization."""
     if payload.name is not None:
         user.name = payload.name
     if payload.organization is not None:
         user.organization = payload.organization
-        
+
     session.add(user)
     session.commit()
     session.refresh(user)
-    
+
     return {"data": user}

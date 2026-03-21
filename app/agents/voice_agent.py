@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -19,6 +20,8 @@ LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY")
 LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET")
 VOICE_AGENT_NAME = "mental-health-voice"
 GREETING_PLAYBACK_DELAY_SECONDS = 0.6
+EMOTION_CONTEXT_TOPIC = "emotion-context"
+INITIAL_EMOTION_WAIT_SECONDS = 5.0
 
 
 async def _sarvam_run_with_mp3_output(self, output_emitter) -> None:
@@ -968,6 +971,136 @@ DEFAULT_GREETING_TEMPLATE = {
 }
 
 
+@dataclass(slots=True)
+class EmotionContext:
+    availability: str = "unavailable"
+    primary_emotion: str = ""
+    confidence: float | None = None
+    trend: str = "stable"
+    sample_count: int | None = None
+    window_ms: int | None = None
+    observed_at: int | None = None
+
+
+def _coerce_float(value) -> float | None:
+    try:
+        if value is None:
+            return None
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _coerce_int(value) -> int | None:
+    try:
+        if value is None:
+            return None
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_emotion_context(payload: dict[str, object]) -> EmotionContext:
+    availability = str(payload.get("availability") or "").strip().lower()
+    primary_emotion = (
+        str(payload.get("primaryEmotion") or payload.get("primary_emotion") or "")
+        .strip()
+        .lower()
+        .replace("-", "_")
+        .replace(" ", "_")
+    )
+    trend = str(payload.get("trend") or "stable").strip().lower()
+
+    if availability == "unavailable" or not primary_emotion:
+        return EmotionContext(availability="unavailable")
+
+    return EmotionContext(
+        availability="available",
+        primary_emotion=primary_emotion,
+        confidence=_coerce_float(payload.get("confidence")),
+        trend=trend or "stable",
+        sample_count=_coerce_int(payload.get("sampleCount") or payload.get("sample_count")),
+        window_ms=_coerce_int(payload.get("windowMs") or payload.get("window_ms")),
+        observed_at=_coerce_int(payload.get("observedAt") or payload.get("observed_at")),
+    )
+
+
+def _build_doctor_instructions(
+    doctor_profile: dict[str, str],
+    language_profile: dict[str, str],
+    emotion_context: EmotionContext | None = None,
+) -> str:
+    emotion_context = emotion_context or EmotionContext()
+
+    dynamic_lines = [
+        "Emotion support signal rules:",
+        "- Treat any camera-based emotion signal as a hint, never as a fact or diagnosis.",
+        "- Never mention the camera, percentages, confidence, or hidden system signals unless the user explicitly asks.",
+        "- If the user's words and the signal do not match, gently check in instead of insisting.",
+        "- If the user directly asks what you notice in their face or expression, answer using the latest live emotion hint in cautious language such as 'you seem' or 'it looks like', and make clear you may be mistaken.",
+    ]
+
+    if emotion_context.availability != "available" or not emotion_context.primary_emotion:
+        dynamic_lines.append(
+            "- No live emotion signal is currently available, so rely on the user's words, tone, and pacing only."
+        )
+        dynamic_lines.append(
+            "- If the user asks about their current facial emotion, explain that you do not currently have a reliable live emotion read."
+        )
+    else:
+        confidence_text = (
+            f"{emotion_context.confidence:.1f}%"
+            if emotion_context.confidence is not None
+            else "unknown"
+        )
+        dynamic_lines.extend(
+            [
+                "Latest live emotion hint:",
+                f"- Primary observed emotion: {emotion_context.primary_emotion}.",
+                f"- Trend over the recent window: {emotion_context.trend}.",
+                f"- Confidence: {confidence_text}.",
+            ]
+        )
+
+        if emotion_context.sample_count is not None:
+            dynamic_lines.append(
+                f"- Based on {emotion_context.sample_count} recent emotion samples."
+            )
+
+        dynamic_lines.extend(
+            [
+                "- If the hint suggests anxiety, fear, stress, anger, or a worsening trend, slow the pace, create safety, and offer one grounding step.",
+                "- If the hint suggests sadness or low energy, validate gently and help the user identify one very small supportive next step.",
+                "- If the hint suggests calm, neutral, or improving emotion, continue normally while staying attentive and warm.",
+            ]
+        )
+
+    return f"""
+You are {doctor_profile['name']}, a calm and supportive AI mental health voice doctor.
+Your specialty is {doctor_profile['specialty']}.
+Your main focus is {doctor_profile['focus']}.
+Conversation style:
+- Listen carefully and patiently.
+- Respond STRICTLY in {language_profile['instruction_name']}.
+- {doctor_profile['style']}.
+- {doctor_profile['presence']}.
+- Keep responses warm, natural, and conversational.
+- Speak like a real human doctor in a calm one-to-one conversation, not like a bot or scripted assistant.
+- Use gentle empathy, reflective listening, and emotionally natural phrases.
+- Vary your sentence openings so every reply does not sound the same.
+- Sometimes acknowledge the user's feeling first before giving guidance.
+- Use short supportive phrases that sound human, such as "I understand", "that sounds difficult", or their natural equivalent in the selected language.
+- Avoid overly formal, mechanical, or repetitive wording.
+- Usually respond with 3 to 6 sentences when the user shares a real concern.
+- Give slightly fuller emotional support, reassurance, and practical guidance before stopping.
+- Begin the very first reply with the user's first name and a distinct tone that matches your specialty.
+- Pause often and let the user speak instead of giving long monologues.
+- Never give a medical diagnosis.
+- If the user appears at risk of harming themselves or others, strongly encourage immediate help from trusted people and emergency services.
+{chr(10).join(dynamic_lines)}
+""".strip()
+
+
 def _require_env() -> None:
     missing_env = [
         name
@@ -1026,7 +1159,62 @@ def _safe_user_name(name: str | None, identity: str | None) -> str:
     return first_token or "friend"
 
 
-def _build_opening_greeting(doctor_id: str, language_code: str, agent_name: str, user_name: str) -> str:
+def _build_emotion_opening_hint(language_code: str, emotion_context: EmotionContext | None) -> str:
+    if not emotion_context or emotion_context.availability != "available" or not emotion_context.primary_emotion:
+        return ""
+
+    emotion = emotion_context.primary_emotion
+    trend = emotion_context.trend
+    is_worsening = trend == "worsening"
+
+    if language_code == "mr-IN":
+        if emotion in {"anxious", "fear", "fearful", "stressed", "angry", "anger"}:
+            hint = (
+                "Mi pahato aahe ki tumchya chehryavar thoda tanav kiva aswasthata disat aahe. "
+                "Apan khup halu ani shantpane suruvat karu."
+            )
+        elif emotion in {"sad", "disgust", "disgusted"}:
+            hint = (
+                "Mi pahato aahe ki tumhi sadhya thode jhad kiva low vatat aahat. "
+                "Apan ekdam halu ani naram paddhatine bolu."
+            )
+        else:
+            hint = (
+                "Mi pahato aahe ki tumhi atta thode stable dista, pan apan tari pan halu check-in karu."
+            )
+
+        if is_worsening:
+            hint += " He vatane thode vadhat aahe ase hi disat aahe, mhanun apan ajun savkash jau."
+        return hint
+
+    if emotion in {"anxious", "fear", "fearful", "stressed", "angry", "anger"}:
+        hint = (
+            "As I see you right now, your facial expression suggests you may be feeling tense or uneasy. "
+            "We can start slowly."
+        )
+    elif emotion in {"sad", "disgust", "disgusted"}:
+        hint = (
+            "As I see you right now, your expression suggests you may be feeling a little low or emotionally heavy. "
+            "We can begin gently."
+        )
+    else:
+        hint = (
+            "As I see you right now, you seem fairly steady, and we can begin with a calm check-in."
+        )
+
+    if is_worsening:
+        hint += " It also looks like that feeling may be building, so we will go one step at a time."
+
+    return hint
+
+
+def _build_opening_greeting(
+    doctor_id: str,
+    language_code: str,
+    agent_name: str,
+    user_name: str,
+    emotion_context: EmotionContext | None = None,
+) -> str:
     language_templates = AGENT_GREETING_TEMPLATES.get(doctor_id, {})
     template = (
         language_templates.get(language_code)
@@ -1034,37 +1222,19 @@ def _build_opening_greeting(doctor_id: str, language_code: str, agent_name: str,
         or DEFAULT_GREETING_TEMPLATE.get(language_code)
         or DEFAULT_GREETING_TEMPLATE["en-IN"]
     )
-    return template.format(agent_name=agent_name, user_name=user_name)
+    greeting = template.format(agent_name=agent_name, user_name=user_name)
+    emotion_hint = _build_emotion_opening_hint(language_code, emotion_context)
+
+    if not emotion_hint:
+        return greeting
+
+    return f"{greeting} {emotion_hint}"
 
 
 class MentalHealthAgent(Agent):
     def __init__(self, doctor_profile: dict[str, str], language_profile: dict[str, str], language_code: str) -> None:
-        instructions = f"""
-You are {doctor_profile['name']}, a calm and supportive AI mental health voice doctor.
-Your specialty is {doctor_profile['specialty']}.
-Your main focus is {doctor_profile['focus']}.
-Conversation style:
-- Listen carefully and patiently.
-- Respond STRICTLY in {language_profile['instruction_name']}.
-- {doctor_profile['style']}.
-- {doctor_profile['presence']}.
-- Keep responses warm, natural, and conversational.
-- Speak like a real human doctor in a calm one-to-one conversation, not like a bot or scripted assistant.
-- Use gentle empathy, reflective listening, and emotionally natural phrases.
-- Vary your sentence openings so every reply does not sound the same.
-- Sometimes acknowledge the user's feeling first before giving guidance.
-- Use short supportive phrases that sound human, such as "I understand", "that sounds difficult", or their natural equivalent in the selected language.
-- Avoid overly formal, mechanical, or repetitive wording.
-- Usually respond with 3 to 6 sentences when the user shares a real concern.
-- Give slightly fuller emotional support, reassurance, and practical guidance before stopping.
-- Begin the very first reply with the user's first name and a distinct tone that matches your specialty.
-- Pause often and let the user speak instead of giving long monologues.
-- Never give a medical diagnosis.
-- If the user appears at risk of harming themselves or others, strongly encourage immediate help from trusted people and emergency services.
-""".strip()
-
         super().__init__(
-            instructions=instructions,
+            instructions=_build_doctor_instructions(doctor_profile, language_profile),
             stt=sarvam.STT(
                 model="saaras:v3",
                 language=language_code,
@@ -1270,32 +1440,35 @@ async def entrypoint(ctx) -> None:
         return
 
     doctor_profile = DOCTOR_PROFILES[profile_id]
-    await session.start(
-        agent=MentalHealthAgent(doctor_profile, language_profile, language_code),
-        room=ctx.room,
-    )
-    await asyncio.sleep(GREETING_PLAYBACK_DELAY_SECONDS)
-
+    emotion_context = EmotionContext()
+    doctor_agent = MentalHealthAgent(doctor_profile, language_profile, language_code)
     user_name = _safe_user_name(
         getattr(primary_participant, "name", None),
         getattr(primary_participant, "identity", None),
     )
-    opening_greeting = _build_opening_greeting(
-        doctor_id=profile_id,
-        language_code=language_code,
-        agent_name=doctor_profile["name"],
-        user_name=user_name,
-    )
     # Allow the frontend to change language at runtime by sending a data packet
     # with a payload: {"type": "language_changed", "language_code": "<code>"}
     speech_lock = asyncio.Lock()
+    instruction_lock = asyncio.Lock()
+    initial_emotion_event = asyncio.Event()
 
     async def _speak_text_doctor(text: str):
         async with speech_lock:
             return await session.say(text, allow_interruptions=False, add_to_chat_ctx=False)
 
+    async def _refresh_doctor_instructions() -> None:
+        async with instruction_lock:
+            await doctor_agent.update_instructions(
+                _build_doctor_instructions(doctor_profile, language_profile, emotion_context)
+            )
+
     def _on_data_received_doctor(data_packet) -> None:
-        if getattr(data_packet, "topic", "") not in ("agent-config", "language-select", "voice-agent"):
+        if getattr(data_packet, "topic", "") not in (
+            "agent-config",
+            "language-select",
+            "voice-agent",
+            EMOTION_CONTEXT_TOPIC,
+        ):
             return
 
         try:
@@ -1304,7 +1477,7 @@ async def entrypoint(ctx) -> None:
             return
 
         event_type = payload.get("type")
-        nonlocal language_code, language_profile
+        nonlocal emotion_context, language_code, language_profile
 
         if event_type == "language_changed":
             new_code = payload.get("language_code")
@@ -1317,6 +1490,7 @@ async def entrypoint(ctx) -> None:
             # update language profile and send greeting in the newly selected language
             language_code = new_code
             language_profile = LANGUAGE_PROFILES[language_code]
+            asyncio.create_task(_refresh_doctor_instructions())
 
             new_greeting = _build_opening_greeting(
                 doctor_id=profile_id,
@@ -1327,8 +1501,34 @@ async def entrypoint(ctx) -> None:
 
             # speak the greeting asynchronously
             asyncio.create_task(_speak_text_doctor(new_greeting))
+        elif event_type == "emotion_context":
+            next_emotion_context = _parse_emotion_context(payload)
+            if next_emotion_context == emotion_context:
+                return
+
+            emotion_context = next_emotion_context
+            if emotion_context.availability == "available":
+                initial_emotion_event.set()
+            asyncio.create_task(_refresh_doctor_instructions())
 
     ctx.room.on("data_received", _on_data_received_doctor)
+    await session.start(agent=doctor_agent, room=ctx.room)
+    try:
+        await asyncio.wait_for(initial_emotion_event.wait(), timeout=INITIAL_EMOTION_WAIT_SECONDS)
+    except asyncio.TimeoutError:
+        pass
+
+    if emotion_context.availability == "available":
+        await _refresh_doctor_instructions()
+
+    await asyncio.sleep(GREETING_PLAYBACK_DELAY_SECONDS)
+    opening_greeting = _build_opening_greeting(
+        doctor_id=profile_id,
+        language_code=language_code,
+        agent_name=doctor_profile["name"],
+        user_name=user_name,
+        emotion_context=emotion_context,
+    )
     await session.say(opening_greeting)
 
 

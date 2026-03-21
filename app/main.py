@@ -17,6 +17,7 @@ from app.routers.auth_router import router as auth_router
 from app.routers.chat_router import router as chat_router
 from app.routers.community_router import router as community_router
 from app.routers.dashboard_router import router as dashboard_router
+from app.routers.emotion_router import router as emotion_router
 from app.routers.event_router import router as event_router
 from app.routers.habit_router import router as habit_router
 from app.routers.insights_router import router as insights_router
@@ -109,6 +110,7 @@ app.include_router(appointment_router, prefix=settings.api_prefix)
 app.include_router(event_router, prefix=settings.api_prefix)
 app.include_router(community_router, prefix=settings.api_prefix)
 app.include_router(dashboard_router, prefix=settings.api_prefix)
+app.include_router(emotion_router, prefix=settings.api_prefix)
 app.include_router(insights_router, prefix=settings.api_prefix)
 app.include_router(voice_router, prefix=settings.api_prefix)
 app.include_router(admin_router, prefix=settings.api_prefix)

@@ -4,9 +4,9 @@ class ResourceAgent:
     def recommend_categories(self, severity_labels: list[str]) -> list[str]:
         """Map assessment severity labels to resource categories."""
         categories: list[str] = []
-        if any(label in {"moderate", "severe"} for label in severity_labels):
+        if any(label in {"moderate", "severe", "moderately severe"} for label in severity_labels):
             categories.append("counseling")
-        if any(label in {"mild", "moderate", "severe"} for label in severity_labels):
+        if any(label in {"mild", "moderate", "severe", "moderately severe"} for label in severity_labels):
             categories.append("anxiety")
         if "minimal" in severity_labels or not categories:
             categories.append("sleep")

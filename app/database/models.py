@@ -66,6 +66,27 @@ class AssessmentAnswer(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class AssessmentSession(SQLModel, table=True):
+    """Session-oriented assessment record used for retakes and structured feedback."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    mode: str = Field(default="retake", index=True)
+    status: str = Field(default="draft", index=True)
+    question_count: int = 16
+    answered_count: int = 0
+    answers_json: str = "{}"
+    scores_json: str = "[]"
+    feedback_json: str = "{}"
+    activity_snapshot_json: str = "{}"
+    recommended_categories_json: str = "[]"
+    user_problems_json: str = "[]"
+    risk_level: str = "low"
+    started_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    completed_at: datetime | None = None
+
+
 class MoodEntry(SQLModel, table=True):
     """Simple mood history for trend analysis."""
 

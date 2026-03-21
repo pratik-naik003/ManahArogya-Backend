@@ -3,7 +3,7 @@ from sqlmodel import Session, select
 
 from app.core.logging import logger
 from app.database.db import get_session
-from app.database.models import Alert, AssessmentResult, CommunityCommentReddit, CommunityPostReddit, Event, Resource, Therapist, User
+from app.database.models import Alert, CommunityCommentReddit, CommunityPostReddit, Event, Resource, Therapist, User
 from app.schemas.admin_schema import (
     AlertResponse,
     BanRequest,
@@ -17,6 +17,7 @@ from app.schemas.admin_schema import (
     TherapistResponse,
     UserAdminResponse,
 )
+from app.services.assessment_service import AssessmentService
 from app.services.auth_service import get_admin_user
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -42,9 +43,13 @@ def get_user_summary(
     _admin_user=Depends(get_admin_user),
     session: Session = Depends(get_session),
 ):
-    """Get summarized test scores for a user."""
-    results = session.exec(select(AssessmentResult).where(AssessmentResult.user_id == user_id)).all()
-    return {"user_id": user_id, "assessments": results}
+    """Get session-aware assessment summary for a user."""
+    assessment_service = AssessmentService(session)
+    return {
+        "user_id": user_id,
+        "assessments": assessment_service.list_history(user_id, limit=10),
+        "latest_assessment": assessment_service.latest_session(user_id),
+    }
 
 
 @router.patch("/users/{user_id}/ban")

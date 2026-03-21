@@ -68,3 +68,7 @@ logs/
 # Build outputs
 dist/
 build/
+
+# Emotion model caches
+.deepface/
+.keras/
