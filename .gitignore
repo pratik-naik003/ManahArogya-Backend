@@ -1,17 +1,26 @@
 # Environment variables
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
 
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
+*.pyo
+*.pyd
 *.so
 .Python
 env/
 venv/
+.venv/
 ENV/
+backend/.venv/
+backend/venv/
 build/
 develop-eggs/
 dist/
@@ -28,47 +37,49 @@ wheels/
 .installed.cfg
 *.egg
 
-# Virtual environments
-.venv
-env/
-venv/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*.sublime-project
-*.sublime-workspace
-
-# OS
-.DS_Store
-Thumbs.db
-.env*
-
-# Testing
+# Testing & linting
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
+coverage/
 htmlcov/
+
+# Node / Next.js
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 
 # Database
 *.db
 *.sqlite
 *.sqlite3
 
-# Logs
+# Logs & temporary files
 *.log
 logs/
-
-# Temporary files
 *.tmp
 *.bak
 *~
 
-# Build outputs
-dist/
-build/
-
 # Emotion model caches
 .deepface/
 .keras/
+backend/.deepface/
+backend/.keras/
+frontend/.deepface/
+frontend/.keras/
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db
