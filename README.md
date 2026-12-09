@@ -16,7 +16,7 @@
 <br />
 
 <p>
-  <img src="docs/images/prize-distribution.jpg" alt="Prize Distribution Ceremony at VISION 2026 — Walchand College of Engineering, Sangli" width="52%" />&nbsp;&nbsp;<img src="docs/images/trophy-certificate.jpg" alt="2nd Runner-Up Trophy and Certificates — WCE Hackathon 2026" width="39%" />
+  <img src="docs/images/prize-distribution.jpg" alt="Prize Distribution Ceremony at VISION 2026 — Walchand College of Engineering, Sangli" width="46%" />&nbsp;&nbsp;<img src="docs/images/trophy-certificate.jpg" alt="2nd Runner-Up Trophy and Certificates — WCE Hackathon 2026" width="46%" />
   <br />
   <sub><b>VISION 2026 Prize Distribution Ceremony</b> &nbsp;·&nbsp; <b>2nd Runner-Up Trophy &amp; Certificates</b></sub>
 </p>
