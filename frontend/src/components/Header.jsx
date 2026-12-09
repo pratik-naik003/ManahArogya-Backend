@@ -31,14 +31,26 @@ export default function Header({ title, subtitle }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
       if (currentUser) {
+        setUser(currentUser);
         saveUserSession({
           id: currentUser.uid,
           name: currentUser.displayName || "",
           first_name: firstNameFromName(currentUser.displayName || "", currentUser.email || ""),
           email: currentUser.email || "",
         });
+      } else {
+        const existing = getUserSession();
+        if (existing) {
+          setUser({
+            uid: existing.id,
+            displayName: existing.name,
+            email: existing.email,
+            photoURL: null,
+          });
+        } else {
+          setUser(null);
+        }
       }
     });
     return () => unsubscribe();
@@ -74,6 +86,7 @@ export default function Header({ title, subtitle }) {
       await signOut(auth);
     } finally {
       clearUserSession();
+      setUser(null);
       setShowProfileMenu(false);
     }
   };

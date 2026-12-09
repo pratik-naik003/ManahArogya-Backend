@@ -19,53 +19,97 @@ const GoogleIcon = () => (
 export default function SignIn() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const router = useRouter();
+
+  const completeBackendLogin = async ({ uid, userEmail, displayName, idToken = null }) => {
+    saveUserSession({
+      id: uid,
+      name: displayName || "",
+      first_name: firstNameFromName(displayName || "", userEmail || ""),
+      email: userEmail || "",
+    });
+
+    const loginRes = await api.post("/auth/login", {
+      token: idToken,
+      uid,
+      email: userEmail || "",
+      name: displayName || "",
+    });
+
+    const backendRole = loginRes?.data?.user?.role || loginRes?.user?.role || "user";
+    saveUserSession({
+      id: uid,
+      name: displayName || "",
+      first_name: firstNameFromName(displayName || "", userEmail || ""),
+      email: userEmail || "",
+      role: backendRole,
+    });
+
+    let nextPath =
+      loginRes?.data?.has_completed_assessment || loginRes?.has_completed_assessment
+        ? "/home"
+        : "/test";
+
+    if (backendRole === "therapist") {
+      nextPath = "/therapist";
+    } else if (nextPath === "/home") {
+      try {
+        const onboardingRes = await api.get("/habits/onboarding/status");
+        const onboarding = onboardingRes?.data || {};
+        if (!onboarding.completed || (onboarding.habit_count || 0) === 0) {
+          nextPath = "/home/habit-tracker?setup=1";
+        }
+      } catch (onboardingErr) {
+        console.error("Could not verify onboarding status:", onboardingErr);
+      }
+    }
+
+    return nextPath;
+  };
+
+  const handleLocalSignIn = async (e) => {
+    e.preventDefault();
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedName = name.trim() || trimmedEmail.split("@")[0] || "User";
+    if (!trimmedEmail) {
+      setError("Please enter your email to continue.");
+      return;
+    }
+
+    setIsLoading(true);
+    setError("");
+    try {
+      const localUid = `local-${trimmedEmail.replace(/[^a-z0-9]/g, "-")}`;
+      const nextPath = await completeBackendLogin({
+        uid: localUid,
+        userEmail: trimmedEmail,
+        displayName: trimmedName,
+      });
+      router.push(nextPath);
+    } catch (err) {
+      console.error("Local sign-in failed:", err);
+      setError(err?.message || "Sign-in failed. Please make sure the backend server is running.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
     setError("");
-    
+
     try {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       const idToken = await user.getIdToken();
-      const userSession = saveUserSession({
-        id: user.uid,
-        name: user.displayName || "",
-        first_name: firstNameFromName(user.displayName || "", user.email || ""),
-        email: user.email || "",
-      });
-      const loginRes = await api.post("/auth/login", {
-        token: idToken,
+      const nextPath = await completeBackendLogin({
         uid: user.uid,
-        email: user.email || "",
-        name: user.displayName || "",
+        userEmail: user.email || "",
+        displayName: user.displayName || "",
+        idToken,
       });
-
-      const backendRole = loginRes?.data?.user?.role || loginRes?.user?.role || "user";
-      saveUserSession({
-        id: user.uid,
-        name: user.displayName || "",
-        first_name: firstNameFromName(user.displayName || "", user.email || ""),
-        email: user.email || "",
-        role: backendRole,
-      });
-
-      let nextPath = loginRes?.data?.has_completed_assessment || loginRes?.has_completed_assessment ? "/home" : "/test";
-      
-      if (backendRole === "therapist") {
-        nextPath = "/therapist";
-      } else if (nextPath === "/home") {
-        try {
-          const onboardingRes = await api.get("/habits/onboarding/status");
-          const onboarding = onboardingRes?.data || {};
-          if (!onboarding.completed || (onboarding.habit_count || 0) === 0) {
-            nextPath = "/home/habit-tracker?setup=1";
-          }
-        } catch (onboardingErr) {
-          console.error("Could not verify onboarding status:", onboardingErr);
-        }
-      }
 
       void (async () => {
         try {
@@ -75,8 +119,8 @@ export default function SignIn() {
             await setDoc(userRef, {
               uid: user.uid,
               email: user.email,
-              displayName: userSession?.name || user.displayName || "",
-              firstName: userSession?.first_name || firstNameFromName(user.displayName || "", user.email || ""),
+              displayName: user.displayName || "",
+              firstName: firstNameFromName(user.displayName || "", user.email || ""),
               photoURL: user.photoURL,
               userDescription: "",
               testGiven: false,
@@ -91,7 +135,7 @@ export default function SignIn() {
       router.push(nextPath);
     } catch (err) {
       console.error("Google sign-in failed:", err);
-      setError("Google sign-in failed. Please try again.");
+      setError("Google sign-in failed. You can use Quick Local Sign In below.");
     } finally {
       setIsLoading(false);
     }
@@ -117,6 +161,47 @@ export default function SignIn() {
               {error}
             </div>
           )}
+
+          {/* Local Sign In Form */}
+          <form onSubmit={handleLocalSignIn} className="space-y-4 mb-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter your name"
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-800"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-gray-800"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full cursor-pointer px-4 py-3 bg-emerald-600 text-white font-medium rounded-xl hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoading ? "Signing in..." : "Continue with Email"}
+            </button>
+          </form>
+
+          <div className="relative mb-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-gray-200" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-white px-2 text-gray-400">Or</span>
+            </div>
+          </div>
 
           {/* Google Sign In */}
           <button
