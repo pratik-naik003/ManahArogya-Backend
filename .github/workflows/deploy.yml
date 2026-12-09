@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy.yml"
 
 jobs:
   deploy:
@@ -19,7 +22,8 @@ jobs:
           script: |
             cd /opt/manaharogya
             git pull origin main
+            cd /opt/manaharogya/backend
             source venv/bin/activate
             pip install -r requirements.txt
             sudo systemctl restart manaharogya-api
-            sudo systemctl restart manaharogya-worker
+            sudo systemctl restart manaharogya-voice-worker

@@ -27,14 +27,16 @@ Full-stack mental wellness platform with:
 ## Project Structure
 
 ```text
-acm2k26/
+ManahArogya/
   backend/
-    main.py
-    requirements.txt
     app/
+    deploy/
+    requirements.txt
+    README.md
   frontend/
     package.json
     src/
+  render.yaml
   requirements.txt   # root entrypoint -> backend/requirements.txt
 ```
 
@@ -139,5 +141,5 @@ Health endpoints:
 
 - API routes are mounted under `/api/v1` and are aligned with frontend module contracts.
 - Protected endpoints accept `Authorization: Bearer <firebase_id_token>`. For local development, `ALLOW_DEV_AUTH_BYPASS=true` enables `X-User-Id` fallback.
-- Root repo contains `backend/.git` as nested metadata in your local workspace. This is ignored by root `.gitignore` to avoid accidental nested-repo commits.
-- Root `requirements.txt` is intentionally mapped to `backend/requirements.txt` for simple setup from `acm2k26` root.
+- Both `backend/` and `frontend/` live in this single monorepo. For backend EC2 / LiveKit voice-worker deployment details, see `backend/README.md`.
+- Root `requirements.txt` is intentionally mapped to `backend/requirements.txt` for simple setup from the repository root.
