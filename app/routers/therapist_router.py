@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.database.db import get_session
 from app.database.models import Appointment, Therapist, User
@@ -34,7 +34,7 @@ def therapist_stats(therapist: Therapist = Depends(get_current_therapist), sessi
     """Get overview metrics for the therapist dashboard."""
     appointments = session.exec(select(Appointment).where(Appointment.therapist_id == therapist.id)).all()
     
-    today_date = datetime.utcnow().date().isoformat()
+    today_date = datetime.now(timezone.utc).date().isoformat()
     sessions_today = sum(1 for a in appointments if a.start_time and a.start_time.startswith(today_date) and a.status != "cancelled")
     pending_requests = sum(1 for a in appointments if a.status == "pending")
     

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlmodel import Session, select
 
@@ -21,7 +21,7 @@ class HabitOnboardingRepository:
             record = HabitOnboarding(user_id=user_id)
         record.responses_json = responses_json
         record.completed = completed
-        record.updated_at = datetime.utcnow()
+        record.updated_at = datetime.now(timezone.utc)
         self.session.add(record)
         self.session.commit()
         self.session.refresh(record)

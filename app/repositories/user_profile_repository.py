@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlmodel import Session, select
 
@@ -35,7 +35,7 @@ class UserProfileRepository:
             profile.mood_trend = mood_trend
         if current_problems_json is not None:
             profile.current_problems_json = current_problems_json
-        profile.updated_at = datetime.utcnow()
+        profile.updated_at = datetime.now(timezone.utc)
 
         self.session.add(profile)
         self.session.commit()

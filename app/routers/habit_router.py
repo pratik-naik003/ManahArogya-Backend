@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 
@@ -68,7 +68,7 @@ def category_progress(user=Depends(get_current_user), service: HabitService = De
 @router.get("/calendar")
 def habit_calendar(year: int | None = None, month: int | None = None, user=Depends(get_current_user), service: HabitService = Depends(get_habit_service)):
     """Return monthly habit calendar."""
-    today = datetime.utcnow()
+    today = datetime.now(timezone.utc)
     return {"data": service.calendar(user.id, year or today.year, month or today.month)}
 
 

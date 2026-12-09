@@ -1244,7 +1244,7 @@ class MentalHealthAgent(Agent):
             llm=openai.LLM(
                 base_url="https://api.sarvam.ai/v1",
                 api_key=SARVAM_API_KEY,
-                model="sarvam-30b",
+                model="sarvam-105b-conversations",
             ),
             tts=sarvam.TTS(
                 model="bulbul:v3",
@@ -1281,7 +1281,7 @@ Conversation style:
             llm=openai.LLM(
                 base_url="https://api.sarvam.ai/v1",
                 api_key=SARVAM_API_KEY,
-                model="sarvam-30b",
+                model="sarvam-105b-conversations",
             ),
             tts=sarvam.TTS(
                 model="bulbul:v3",
@@ -1306,7 +1306,7 @@ async def entrypoint(ctx) -> None:
 
     session = AgentSession(
         vad=silero.VAD.load(),
-        turn_detection="stt",
+        turn_detection="vad",
         min_endpointing_delay=0.4,
         max_endpointing_delay=1.2,
         min_interruption_duration=0.2,

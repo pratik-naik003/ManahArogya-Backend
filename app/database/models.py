@@ -1,8 +1,12 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlmodel import Field, SQLModel
 
 from sqlalchemy import UniqueConstraint
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class User(SQLModel, table=True):
@@ -15,7 +19,7 @@ class User(SQLModel, table=True):
     role: str = "user"
     organization: str | None = None
     is_banned: bool = False
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class UserProfile(SQLModel, table=True):
@@ -27,7 +31,7 @@ class UserProfile(SQLModel, table=True):
     risk_level: str = "low"
     mood_trend: str = "unknown"
     current_problems_json: str = "[]"
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=_utc_now)
 
 
 class Habit(SQLModel, table=True):
@@ -40,7 +44,7 @@ class Habit(SQLModel, table=True):
     schedule: str = "Anytime"
     category: str = "wellbeing"
     done: bool = False
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class AssessmentResult(SQLModel, table=True):
@@ -52,7 +56,7 @@ class AssessmentResult(SQLModel, table=True):
     score: int
     severity: str
     summary: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class AssessmentAnswer(SQLModel, table=True):
@@ -63,7 +67,7 @@ class AssessmentAnswer(SQLModel, table=True):
     test_id: str = Field(index=True)
     question_index: int
     answer_value: int
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class AssessmentSession(SQLModel, table=True):
@@ -82,8 +86,8 @@ class AssessmentSession(SQLModel, table=True):
     recommended_categories_json: str = "[]"
     user_problems_json: str = "[]"
     risk_level: str = "low"
-    started_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    started_at: datetime = Field(default_factory=_utc_now)
+    updated_at: datetime = Field(default_factory=_utc_now)
     completed_at: datetime | None = None
 
 
@@ -94,7 +98,7 @@ class MoodEntry(SQLModel, table=True):
     user_id: int = Field(index=True)
     mood_score: int
     notes: str | None = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class HabitOnboarding(SQLModel, table=True):
@@ -104,8 +108,8 @@ class HabitOnboarding(SQLModel, table=True):
     user_id: int = Field(index=True, unique=True)
     responses_json: str = "{}"
     completed: bool = False
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
+    updated_at: datetime = Field(default_factory=_utc_now)
 
 
 class Resource(SQLModel, table=True):
@@ -138,7 +142,7 @@ class Appointment(SQLModel, table=True):
     therapist_notes: str | None = None
     status: str = "pending"
     google_event_id: str | None = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class Event(SQLModel, table=True):
@@ -165,7 +169,7 @@ class EventRegistration(SQLModel, table=True):
     user_id: int = Field(index=True)
     event_id: int = Field(index=True)
     mode: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class CommunityPost(SQLModel, table=True):
@@ -177,7 +181,7 @@ class CommunityPost(SQLModel, table=True):
     role: str
     content: str
     likes: int = 0
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class CommunityComment(SQLModel, table=True):
@@ -187,7 +191,7 @@ class CommunityComment(SQLModel, table=True):
     post_id: int = Field(index=True)
     user_id: int = Field(index=True)
     content: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class ChatConversation(SQLModel, table=True):
@@ -196,7 +200,7 @@ class ChatConversation(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(index=True)
     title: str = "New Conversation"
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class ChatMessage(SQLModel, table=True):
@@ -206,7 +210,7 @@ class ChatMessage(SQLModel, table=True):
     conversation_id: int = Field(index=True)
     sender: str
     text: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class CommunityPostReddit(SQLModel, table=True):
@@ -225,8 +229,8 @@ class CommunityPostReddit(SQLModel, table=True):
     downvotes: int = 0
     is_approved: bool = True
     is_flagged: bool = False
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
+    updated_at: datetime = Field(default_factory=_utc_now)
 
 
 class CommunityCommentReddit(SQLModel, table=True):
@@ -240,7 +244,7 @@ class CommunityCommentReddit(SQLModel, table=True):
     content: str
     is_approved: bool = True
     is_flagged: bool = False
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class CommunityPostVote(SQLModel, table=True):
@@ -252,7 +256,7 @@ class CommunityPostVote(SQLModel, table=True):
     user_id: int = Field(index=True)
     post_id: int = Field(index=True)
     value: int = 0
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class Therapist(SQLModel, table=True):
@@ -268,7 +272,7 @@ class Therapist(SQLModel, table=True):
     region: str | None = None
     institution: str | None = None
     google_calendar_token_json: str | None = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 
 class Alert(SQLModel, table=True):
@@ -279,7 +283,7 @@ class Alert(SQLModel, table=True):
     type: str  # e.g., 'suicidal_language'
     details: str
     is_resolved: bool = False
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 class TherapistMessage(SQLModel, table=True):
     """Messages between therapist and patient."""
@@ -291,6 +295,6 @@ class TherapistMessage(SQLModel, table=True):
     content: str
     message_type: str = "text" # 'text' or 'resource'
     resource_id: str | None = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utc_now)
 
 

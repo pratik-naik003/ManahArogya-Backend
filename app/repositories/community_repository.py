@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlmodel import Session, select
 
@@ -39,7 +39,7 @@ class CommunityRepository:
 
     def save_post(self, post: CommunityPostReddit) -> CommunityPostReddit:
         """Persist updates to a post."""
-        post.updated_at = datetime.utcnow()
+        post.updated_at = datetime.now(timezone.utc)
         self.session.add(post)
         self.session.commit()
         self.session.refresh(post)

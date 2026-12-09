@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException
 from sqlmodel import Session, select
@@ -137,7 +137,7 @@ class AssessmentService:
         answers[normalized_test_id][question_index] = int(answer_value)
         session_record.answers_json = self._dump_json(answers)
         session_record.answered_count = self._count_answered(answers)
-        session_record.updated_at = datetime.utcnow()
+        session_record.updated_at = datetime.now(timezone.utc)
         saved = self.assessment_session_repository.save(session_record)
         return self._serialize_session(saved, include_answers=True, include_activity=False)
 
@@ -178,8 +178,8 @@ class AssessmentService:
         session_record.recommended_categories_json = self._dump_json(recommended_categories)
         session_record.user_problems_json = self._dump_json(user_problems)
         session_record.risk_level = feedback.risk_level
-        session_record.updated_at = datetime.utcnow()
-        session_record.completed_at = datetime.utcnow()
+        session_record.updated_at = datetime.now(timezone.utc)
+        session_record.completed_at = datetime.now(timezone.utc)
         saved = self.assessment_session_repository.save(session_record)
 
         self._persist_legacy_results(user_id=user_id, answers=answers, score_cards=score_cards)
@@ -224,7 +224,7 @@ class AssessmentService:
         session_record = self._require_session(user_id, session_id)
         session_record.answers_json = self._dump_json(answers)
         session_record.answered_count = self._count_answered(answers)
-        session_record.updated_at = datetime.utcnow()
+        session_record.updated_at = datetime.now(timezone.utc)
         self.assessment_session_repository.save(session_record)
         completed = self.complete_session(user_id, session_id)
         return {
@@ -292,7 +292,7 @@ class AssessmentService:
         conversation_ids = [item.id for item in conversation_rows if item.id is not None]
         message_count = 0
         if conversation_ids:
-            since = datetime.utcnow() - timedelta(days=14)
+            since = datetime.now(timezone.utc) - timedelta(days=14)
             message_statement = select(ChatMessage).where(
                 ChatMessage.conversation_id.in_(conversation_ids),
                 ChatMessage.created_at >= since,
